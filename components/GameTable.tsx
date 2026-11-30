@@ -152,6 +152,31 @@ export const P1TeamsBox: React.FC<{ game: GamePrediction; homeTeam: string; away
   </div>
 );
 
+/** Caixa "2.º período, por equipa" (usada no ecrã Jogos e nas Dicas). */
+export const P2TeamsBox: React.FC<{ game: GamePrediction; homeTeam: string; awayTeam: string }> = ({ game, homeTeam, awayTeam }) => (
+  <div className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 space-y-3">
+    <div className="text-blue-400 font-bold text-[11px] uppercase tracking-wide">2.º período, por equipa</div>
+    {[
+      { name: teamLabel(homeTeam), s: game.homeP2 },
+      { name: teamLabel(awayTeam), s: game.awayP2 },
+    ].map(({ name, s }) => (
+      <div key={name} className="text-sm text-slate-400">
+        <span className="font-bold text-slate-200">{name}</span>
+        {s && s.n > 0 ? (
+          <span>
+            {' '}· marcou em <b className="text-white">{s.scored}/{s.n}</b> · sofreu em{' '}
+            <b className="text-white">{s.conceded}/{s.n}</b> · prob. de marcar hoje{' '}
+            <b className="text-emerald-400">{s.scoreProb}%</b>
+          </span>
+        ) : (
+          <span> · sem dados do 2.º período</span>
+        )}
+        {s && s.n > 0 && <PeriodGoals s={s} />}
+      </div>
+    ))}
+  </div>
+);
+
 // ─── Forma das equipas: resultado de cada um dos últimos jogos ───────────────
 
 const FormColumn: React.FC<{ abbr: string; games: FormGame[] }> = ({ abbr, games }) => {
@@ -441,26 +466,8 @@ const GameRow: React.FC<{ game: GamePrediction; tops: Tops }> = ({ game, tops })
             {/* 2.º período */}
             {game.homeP2 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="md:col-start-2 bg-slate-900/50 border border-slate-800 rounded-xl p-4 space-y-3">
-                  <div className="text-blue-400 font-bold text-[11px] uppercase tracking-wide">2.º período, por equipa</div>
-                  {[
-                    { name: teamLabel(homeTeam), s: game.homeP2 },
-                    { name: teamLabel(awayTeam), s: game.awayP2 },
-                  ].map(({ name, s }) => (
-                    <div key={name} className="text-sm text-slate-400">
-                      <span className="font-bold text-slate-200">{name}</span>
-                      {s && s.n > 0 ? (
-                        <span>
-                          {' '}· marcou em <b className="text-white">{s.scored}/{s.n}</b> · sofreu em{' '}
-                          <b className="text-white">{s.conceded}/{s.n}</b> · prob. de marcar hoje{' '}
-                          <b className="text-emerald-400">{s.scoreProb}%</b>
-                        </span>
-                      ) : (
-                        <span> · sem dados do 2.º período</span>
-                      )}
-                      {s && s.n > 0 && <PeriodGoals s={s} />}
-                    </div>
-                  ))}
+                <div className="md:col-start-2">
+                  <P2TeamsBox game={game} homeTeam={homeTeam} awayTeam={awayTeam} />
                 </div>
               </div>
             )}

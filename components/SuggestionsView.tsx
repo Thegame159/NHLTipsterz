@@ -5,7 +5,7 @@ import { Suggestions, GamePrediction as Prediction } from "../types";
 import { STRONG_RULES, COMBO_RULES, SUGGESTION_RULES } from "../utils/suggestions";
 import { ScaleKey, levelOf, hasStar, winHasStar, SCALE_BADGE, STAR_CLASS } from "../utils/marketScale";
 import { retryLightLogo, logoUrlFor } from "../utils/nhlUtils";
-import { P1TeamsBox } from "./GameTable";
+import { P1TeamsBox, P2TeamsBox } from "./GameTable";
 
 // Percentagem com a cor (e ★) da escala do mercado, igual à do ecrã Jogos.
 // Sem `scale` (ex.: vitória) usa as cores gerais.
@@ -421,8 +421,9 @@ const SuggestionCard: React.FC<{
   badgeColor: string;
   description: string;
   scale?: ScaleKey;
-  games?: Prediction[]; // se vier, clicar num jogo abre a análise do 1.º período
-}> = ({ title, items, icon, gradient, badgeColor, description, scale, games }) => {
+  games?: Prediction[]; // se vier, clicar num jogo abre a análise do período
+  period?: 1 | 2;
+}> = ({ title, items, icon, gradient, badgeColor, description, scale, games, period = 1 }) => {
   const [openIdx, setOpenIdx] = React.useState<number | null>(null);
   const findGame = (text: string) => {
     if (!games) return undefined;
@@ -462,7 +463,9 @@ const SuggestionCard: React.FC<{
                   open={isOpen}
                   onToggle={game ? () => setOpenIdx(isOpen ? null : idx) : undefined}
                 />
-                {isOpen && game && <P1TeamsBox game={game as any} homeTeam={game.homeTeamAbbr} awayTeam={game.awayTeamAbbr} showP1Win />}
+                {isOpen && game && (period === 2
+                  ? <P2TeamsBox game={game as any} homeTeam={game.homeTeamAbbr} awayTeam={game.awayTeamAbbr} />
+                  : <P1TeamsBox game={game as any} homeTeam={game.homeTeamAbbr} awayTeam={game.awayTeamAbbr} showP1Win />)}
               </div>
             );
           })
@@ -664,6 +667,8 @@ const filterTripleWin = (items: string[]) => items;
           badgeColor="bg-orange-500"
           description="3 jogos com entradas fortes para pelo menos 2 golos no 2º período."
           scale="p2"
+          games={predictions}
+          period={2}
         />
 
         <SuggestionCard
