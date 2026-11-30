@@ -5,6 +5,7 @@ import { Suggestions, GamePrediction as Prediction } from "../types";
 import { STRONG_RULES, COMBO_RULES, SUGGESTION_RULES } from "../utils/suggestions";
 import { ScaleKey, levelOf, hasStar, winHasStar, SCALE_BADGE, STAR_CLASS } from "../utils/marketScale";
 import { retryLightLogo, logoUrlFor } from "../utils/nhlUtils";
+import { P1TeamsBox } from "./GameTable";
 
 // Percentagem com a cor (e ★) da escala do mercado, igual à do ecrã Jogos.
 // Sem `scale` (ex.: vitória) usa as cores gerais.
@@ -447,6 +448,7 @@ const SuggestionCard: React.FC<{
   
   const SuggestionsView: React.FC<Props> = ({ suggestions, predictions, totalGames }) => {
 
+  const [openKey, setOpenKey] = React.useState<string | null>(null);
   const filterSuggestionsByTime = (items: string[]) => items;
 const filterTripleWin = (items: string[]) => items;
   
@@ -552,8 +554,18 @@ const filterTripleWin = (items: string[]) => items;
                   <p className={`text-sm font-black mb-3 ${c.accent}`}><i className={`fas ${c.icon} mr-2`}></i>{c.title}</p>
                   <div className="space-y-3">
                     {c.rows.length === 0 && <p className="text-slate-500 italic text-sm py-2">Sem dados para hoje.</p>}
-                    {c.rows.map(({ g, p }, i) => (
-                      <div key={`${c.key}-${g.id}`} className="bg-slate-900/80 p-3 rounded-xl border border-slate-700/50 flex items-center gap-3">
+                    {c.rows.map(({ g, p }, i) => {
+                      const rowKey = `${c.key}-${g.id}`;
+                      const isOpen = openKey === rowKey;
+                      return (
+                      <div key={rowKey} className="space-y-2">
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        aria-expanded={isOpen}
+                        onClick={() => setOpenKey(isOpen ? null : rowKey)}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenKey(isOpen ? null : rowKey); } }}
+                        className="bg-slate-900/80 p-3 rounded-xl border border-slate-700/50 flex items-center gap-3 cursor-pointer hover:bg-slate-900 transition-all">
                         <div className="flex -space-x-2 shrink-0">
                           {[g.homeTeamAbbr, g.awayTeamAbbr].map((abbr, k) => (
                             <img key={`${abbr}-${k}`} src={getLogoUrl(abbr)} className="w-8 h-8 object-contain bg-slate-800 rounded-full p-1 border border-slate-700" alt={abbr} loading="lazy" decoding="async"
@@ -565,8 +577,12 @@ const filterTripleWin = (items: string[]) => items;
                           {p >= c.min && <span className="text-[10px] font-black text-amber-300">FORTE</span>}
                         </div>
                         <PercBadge value={p} scale={c.scale} top={i === 0 && games.length > 1} />
+                        <i className={`fas fa-chevron-down text-[10px] text-slate-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                       </div>
-                    ))}
+                      {isOpen && <P1TeamsBox game={g as any} homeTeam={g.homeTeamAbbr} awayTeam={g.awayTeamAbbr} showP1Win />}
+                      </div>
+                      );
+                    })}
                   </div>
                 </div>
               ))}

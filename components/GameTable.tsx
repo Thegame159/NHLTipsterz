@@ -115,6 +115,43 @@ const PeriodGoals: React.FC<{ s: TeamP1Stats }> = ({ s }) => {
   );
 };
 
+/** Caixa "1.º período, por equipa" (usada no ecrã Jogos e nas Dicas). */
+export const P1TeamsBox: React.FC<{ game: GamePrediction; homeTeam: string; awayTeam: string; showP1Win?: boolean }> = ({ game, homeTeam, awayTeam, showP1Win }) => (
+  <div className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 space-y-3">
+    <div className="text-blue-400 font-bold text-[11px] uppercase tracking-wide">1.º período, por equipa</div>
+    {showP1Win && typeof game.p1WinHome === 'number' && (
+      <div className="text-sm text-slate-300">
+        A ganhar no fim do 1.º período:{' '}
+        <b className="text-white">{teamLabel(homeTeam)} {game.p1WinHome}%</b> · empate{' '}
+        <b className="text-white">{game.p1Draw}%</b> ·{' '}
+        <b className="text-white">{teamLabel(awayTeam)} {game.p1WinAway}%</b>
+      </div>
+    )}
+    {[
+      { name: teamLabel(homeTeam), s: game.homeP1 },
+      { name: teamLabel(awayTeam), s: game.awayP1 },
+    ].map(({ name, s }) => (
+      <div key={name} className="text-sm text-slate-400">
+        <span className="font-bold text-slate-200">{name}</span>
+        {s && s.n > 0 ? (
+          <span>
+            {' '}· marcou em <b className="text-white">{s.scored}/{s.n}</b> · sofreu em{' '}
+            <b className="text-white">{s.conceded}/{s.n}</b> · ambas marcaram em{' '}
+            <b className="text-white">{s.btts}/{s.n}</b> · prob. de marcar hoje{' '}
+            <b className="text-emerald-400">{s.scoreProb}%</b>
+          </span>
+        ) : (
+          <span> · sem dados do 1.º período</span>
+        )}
+        {s && s.n > 0 && <PeriodGoals s={s} />}
+      </div>
+    ))}
+    <p className="text-[10px] text-slate-600 leading-tight">
+      Contagens nos últimos jogos de cada equipa (os números da equipa e do adversário combinam-se no modelo).
+    </p>
+  </div>
+);
+
 // ─── Forma das equipas: resultado de cada um dos últimos jogos ───────────────
 
 const FormColumn: React.FC<{ abbr: string; games: FormGame[] }> = ({ abbr, games }) => {
@@ -397,31 +434,7 @@ const GameRow: React.FC<{ game: GamePrediction; tops: Tops }> = ({ game, tops })
                   )}
                 </div>
 
-                <div className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 space-y-3">
-                  <div className="text-blue-400 font-bold text-[11px] uppercase tracking-wide">1.º período, por equipa</div>
-                  {[
-                    { name: teamLabel(homeTeam), s: game.homeP1 },
-                    { name: teamLabel(awayTeam), s: game.awayP1 },
-                  ].map(({ name, s }) => (
-                    <div key={name} className="text-sm text-slate-400">
-                      <span className="font-bold text-slate-200">{name}</span>
-                      {s && s.n > 0 ? (
-                        <span>
-                          {' '}· marcou em <b className="text-white">{s.scored}/{s.n}</b> · sofreu em{' '}
-                          <b className="text-white">{s.conceded}/{s.n}</b> · ambas marcaram em{' '}
-                          <b className="text-white">{s.btts}/{s.n}</b> · prob. de marcar hoje{' '}
-                          <b className="text-emerald-400">{s.scoreProb}%</b>
-                        </span>
-                      ) : (
-                        <span> · sem dados do 1.º período</span>
-                      )}
-                      {s && s.n > 0 && <PeriodGoals s={s} />}
-                    </div>
-                  ))}
-                  <p className="text-[10px] text-slate-600 leading-tight">
-                    Contagens nos últimos jogos de cada equipa (os números da equipa e do adversário combinam-se no modelo).
-                  </p>
-                </div>
+                <P1TeamsBox game={game} homeTeam={homeTeam} awayTeam={awayTeam} />
               </div>
             )}
 
