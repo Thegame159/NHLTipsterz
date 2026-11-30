@@ -355,7 +355,9 @@ const SuggestionItem: React.FC<{
   showFullNames?: boolean;
   scale?: ScaleKey;
   top?: boolean;
-}> = ({ text, badgeColor, index, showFullNames, scale, top }) => {
+  open?: boolean;
+  onToggle?: () => void;
+}> = ({ text, badgeColor, index, showFullNames, scale, top, open, onToggle }) => {
  const { core, perc } = cleanSuggestionLabel(text);
 
 // ⚠️ Extrair equipas do texto original (ANTES da conversão)
@@ -369,7 +371,16 @@ const teamMatches = parseTeamsFromText(text);
       : core
     : core;
   return (
-    <div className="flex items-center gap-3 bg-slate-900/60 p-3 rounded-xl border border-slate-700/50 group hover:border-blue-500/30 transition-colors">
+    <div
+      {...(onToggle ? {
+        role: 'button',
+        tabIndex: 0,
+        'aria-expanded': !!open,
+        onClick: onToggle,
+        onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } },
+      } : {})}
+      className={`flex items-center gap-3 bg-slate-900/60 p-3 rounded-xl border border-slate-700/50 group hover:border-blue-500/30 transition-colors ${onToggle ? 'cursor-pointer' : ''}`}
+    >
       <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${badgeColor} text-white shrink-0 shadow-sm`}>
         {index + 1}
       </div>
@@ -397,6 +408,7 @@ const teamMatches = parseTeamsFromText(text);
       </div>
 
       {perc && <PercBadge value={perc} scale={scale} top={top} stack />}
+      {onToggle && <i className={`fas fa-chevron-down text-[10px] text-slate-500 transition-transform ${open ? 'rotate-180' : ''}`} />}
     </div>
   );
 };
@@ -409,7 +421,16 @@ const SuggestionCard: React.FC<{
   badgeColor: string;
   description: string;
   scale?: ScaleKey;
-}> = ({ title, items, icon, gradient, badgeColor, description, scale }) => (
+  games?: Prediction[]; // se vier, clicar num jogo abre a análise do 1.º período
+}> = ({ title, items, icon, gradient, badgeColor, description, scale, games }) => {
+  const [openIdx, setOpenIdx] = React.useState<number | null>(null);
+  const findGame = (text: string) => {
+    if (!games) return undefined;
+    const t = parseTeamsFromText(text);
+    if (t.length < 2) return undefined;
+    return games.find((g) => (g.homeTeamAbbr === t[0] && g.awayTeamAbbr === t[1]) || (g.homeTeamAbbr === t[1] && g.awayTeamAbbr === t[0]));
+  };
+  return (
   <div className="relative overflow-hidden bg-slate-800/40 border border-slate-700/50 rounded-2xl p-6 shadow-xl transition-all hover:scale-[1.01] hover:shadow-blue-500/10">
     <div className={`absolute top-0 right-0 w-32 h-32 -mr-8 -mt-8 opacity-10 rounded-full blur-3xl ${gradient}`}></div>
 
@@ -426,24 +447,33 @@ const SuggestionCard: React.FC<{
 
       <div className="space-y-3">
         {items.length > 0 ? (
-          items.map((item, idx) => (
-  <SuggestionItem
-    top={topFlags(items.map(percNumber))[idx]}
-    key={`${title}-${idx}`}
-    text={item}
-    badgeColor={badgeColor}
-    index={idx}
-    showFullNames={title === "Triplete de Vitórias"}
-    scale={scale}
-  />
-))
+          items.map((item, idx) => {
+            const game = findGame(item);
+            const isOpen = openIdx === idx;
+            return (
+              <div key={`${title}-${idx}`} className="space-y-2">
+                <SuggestionItem
+                  top={topFlags(items.map(percNumber))[idx]}
+                  text={item}
+                  badgeColor={badgeColor}
+                  index={idx}
+                  showFullNames={title === "Triplete de Vitórias"}
+                  scale={scale}
+                  open={isOpen}
+                  onToggle={game ? () => setOpenIdx(isOpen ? null : idx) : undefined}
+                />
+                {isOpen && game && <P1TeamsBox game={game as any} homeTeam={game.homeTeamAbbr} awayTeam={game.awayTeamAbbr} showP1Win />}
+              </div>
+            );
+          })
         ) : (
           <p className="text-slate-500 italic text-sm py-4">Sem seleções disponíveis para este mercado.</p>
         )}
       </div>
     </div>
   </div>
-);
+  );
+};
 
   
   const SuggestionsView: React.FC<Props> = ({ suggestions, predictions, totalGames }) => {
@@ -556,16 +586,19 @@ const filterTripleWin = (items: string[]) => items;
                     {c.rows.length === 0 && <p className="text-slate-500 italic text-sm py-2">Sem dados para hoje.</p>}
                     {c.rows.map(({ g, p }, i) => {
                       const rowKey = `${c.key}-${g.id}`;
-                      const isOpen = openKey === rowKey;
+                      const canOpen = c.key === 'btts'; // a análise do 1.º período só faz sentido no BTTS 1.º período
+                      const isOpen = canOpen && openKey === rowKey;
                       return (
                       <div key={rowKey} className="space-y-2">
                       <div
-                        role="button"
-                        tabIndex={0}
-                        aria-expanded={isOpen}
-                        onClick={() => setOpenKey(isOpen ? null : rowKey)}
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenKey(isOpen ? null : rowKey); } }}
-                        className="bg-slate-900/80 p-3 rounded-xl border border-slate-700/50 flex items-center gap-3 cursor-pointer hover:bg-slate-900 transition-all">
+                        {...(canOpen ? {
+                          role: 'button',
+                          tabIndex: 0,
+                          'aria-expanded': isOpen,
+                          onClick: () => setOpenKey(isOpen ? null : rowKey),
+                          onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenKey(isOpen ? null : rowKey); } },
+                        } : {})}
+                        className={`bg-slate-900/80 p-3 rounded-xl border border-slate-700/50 flex items-center gap-3 transition-all ${canOpen ? 'cursor-pointer hover:bg-slate-900' : ''}`}>
                         <div className="flex -space-x-2 shrink-0">
                           {[g.homeTeamAbbr, g.awayTeamAbbr].map((abbr, k) => (
                             <img key={`${abbr}-${k}`} src={getLogoUrl(abbr)} className="w-8 h-8 object-contain bg-slate-800 rounded-full p-1 border border-slate-700" alt={abbr} loading="lazy" decoding="async"
@@ -577,7 +610,7 @@ const filterTripleWin = (items: string[]) => items;
                           {p >= c.min && <span className="text-[10px] font-black text-amber-300">FORTE</span>}
                         </div>
                         <PercBadge value={p} scale={c.scale} top={i === 0 && games.length > 1} />
-                        <i className={`fas fa-chevron-down text-[10px] text-slate-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                        {canOpen && <i className={`fas fa-chevron-down text-[10px] text-slate-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} />}
                       </div>
                       {isOpen && <P1TeamsBox game={g as any} homeTeam={g.homeTeamAbbr} awayTeam={g.awayTeamAbbr} showP1Win />}
                       </div>
@@ -609,6 +642,7 @@ const filterTripleWin = (items: string[]) => items;
           badgeColor="bg-red-500"
           description="3 jogos com entradas fortes para pelo menos 2 golos no 1º período."
           scale="p1"
+          games={predictions}
         />
 
         <SuggestionCard
@@ -619,6 +653,7 @@ const filterTripleWin = (items: string[]) => items;
           badgeColor="bg-blue-500"
           description="Seleção secundária de alta confiança para golos rápidos."
           scale="p1"
+          games={predictions}
         />
 
         <SuggestionCard
