@@ -191,7 +191,7 @@ export const PlayerDayPicks: React.FC<{ rec: PRecord | undefined }> = ({ rec }) 
           <i className={`fas ${open ? 'fa-chevron-up' : 'fa-chevron-down'}`} />
         </span>
       </button>
-      {open && (['goal', 'point'] as const).map((mode) => {
+      {open && (['point', 'goal'] as const).map((mode) => {
         const cols = [
           ...rows.filter((r) => !r.mine && r.mode === mode).map((r) => ({ key: `a${r.i}`, title: `Auto · opção ${r.i + 1}`, list: r.list, mine: false })),
           ...rows.filter((r) => r.mine && r.mode === mode).map((r) => ({ key: 'm', title: 'Meu', list: r.list, mine: true })),
