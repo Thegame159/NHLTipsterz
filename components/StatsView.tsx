@@ -1338,7 +1338,7 @@ const StatsView: React.FC = () => {
                     </div>
                   </div>
 
-                  <PlayerDayPicks rec={playerPicks[r.date]} />
+                  {r.resultsStatus !== "ready" && <PlayerDayPicks rec={playerPicks[r.date]} />}
 
                   {r.resultsStatus === "loading" && (
                     <div className="flex items-center gap-3 text-slate-500">
@@ -1412,6 +1412,8 @@ const StatsView: React.FC = () => {
                             </Collapse>
                           </div>
                         )}
+
+                        <PlayerDayPicks rec={playerPicks[r.date]} />
 
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                           <div className="space-y-5">
