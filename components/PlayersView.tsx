@@ -573,8 +573,8 @@ const PlayersView: React.FC<Props> = ({ predictions, date }) => {
         </div>
       </div>
 
-      <TripleCard pages={buildTriple(predictions, byId, 'goal')} mode="goal" onPick={pick} dateLabel={dateLabel} />
       <TripleCard pages={buildTriple(predictions, byId, 'point')} mode="point" onPick={pick} dateLabel={dateLabel} />
+      <TripleCard pages={buildTriple(predictions, byId, 'goal')} mode="goal" onPick={pick} dateLabel={dateLabel} />
 
       <p className="text-[11px] text-slate-500 leading-snug">
         Jogadores do plantel atual ordenados por <b className="text-slate-300">pontos</b> na época. As duas % são a probabilidade de marcar golo e de pontuar (golo ou assistência) hoje; os 3 com maior probabilidade de pontuar de cada equipa ficam em destaque (★).
