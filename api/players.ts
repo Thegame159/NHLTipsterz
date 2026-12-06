@@ -262,17 +262,8 @@ async function tryJson(url: string): Promise<any | null> {
 
 type Roster = { players: RosterPlayer[]; source: string };
 
-async function fetchRoster(abbr: string, season: string, cur: Map<number, SeasonRow> | null): Promise<Roster | null> {
-  const key = `nhl:roster:v3:${abbr}`;
-  const cached = await redis.get(key);
-  if (cached) {
-    try {
-      return JSON.parse(cached) as Roster;
-    } catch {
-      /* ignora cache inválida */
-    }
-  }
-
+/** Fontes possíveis do plantel de uma equipa (cada uma pode vir incompleta). */
+function rosterAttempts(abbr: string, season: string, cur: Map<number, SeasonRow> | null) {
   const attempts: [string, () => Promise<RosterPlayer[]>][] = [
     ["current", async () => parseRosterGroups(await tryJson(`${NHL_API}/roster/${abbr}/current`))],
     ["season", async () => parseRosterGroups(await tryJson(`${NHL_API}/roster/${abbr}/${season}`))],
@@ -285,6 +276,21 @@ async function fetchRoster(abbr: string, season: string, cur: Map<number, Season
           .map((r) => ({ id: r.id, name: r.name, pos: r.pos === "D" ? "D" : "F" })),
     ],
   ];
+  return attempts;
+}
+
+async function fetchRoster(abbr: string, season: string, cur: Map<number, SeasonRow> | null): Promise<Roster | null> {
+  const key = `nhl:roster:v3:${abbr}`;
+  const cached = await redis.get(key);
+  if (cached) {
+    try {
+      return JSON.parse(cached) as Roster;
+    } catch {
+      /* ignora cache inválida */
+    }
+  }
+
+  const attempts = rosterAttempts(abbr, season, cur);
   // Junta TODAS as fontes (plantel, época, club-stats, tabela de líderes): cada uma pode vir incompleta
   // (ex.: a tabela de líderes falhava jogadores como o McDavid). Fica o conjunto sem repetidos.
   const merged = new Map<number, RosterPlayer>();
@@ -493,6 +499,38 @@ function buildCard(
 }
 
 // ─── Handler ─────────────────────────────────────────────────────────────────
+
+/** Diagnóstico: GET /api/players?team=EDM&find=McDavid mostra o que cada fonte devolve (sem cache). */
+export async function GET(req: Request) {
+  const u = new URL(req.url);
+  const abbr = (u.searchParams.get("team") ?? "").toUpperCase();
+  const find = (u.searchParams.get("find") ?? "").toLowerCase();
+  if (!/^[A-Z]{3}$/.test(abbr)) return json({ message: "Usa ?team=EDM&find=McDavid" }, 400);
+  const season = seasonIdFor(new Date().toISOString().slice(0, 10));
+  const cur0 = await fetchSeasonRows(season);
+  const cur = await fillFromClubs(cur0, [abbr], season, true);
+  const sources: Record<string, unknown> = {};
+  for (const [name, run] of rosterAttempts(abbr, season, cur)) {
+    try {
+      const list = await run();
+      sources[name] = {
+        jogadores: list.length,
+        patinadores: list.filter((p) => p.pos !== "G").length,
+        encontrado: find ? list.filter((p) => p.name.toLowerCase().includes(find)).map((p) => `${p.name} (${p.id})`) : undefined,
+      };
+    } catch (e) {
+      sources[name] = { erro: String(e) };
+    }
+  }
+  const mine = [...cur.values()].filter((r) => r.teams.split(",").map((t) => t.trim()).pop() === abbr);
+  return json({
+    team: abbr,
+    season,
+    tabelaLideres: { linhas: cur0?.size ?? 0, daEquipa: mine.length },
+    tabelaEncontrado: find ? [...cur.values()].filter((r) => r.name.toLowerCase().includes(find)).map((r) => `${r.name} (${r.id}) ${r.teams} ${r.pts}P/${r.gp}J`) : undefined,
+    fontes: sources,
+  });
+}
 
 export async function POST(req: Request) {
   try {
