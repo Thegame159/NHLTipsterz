@@ -98,12 +98,13 @@ const App: React.FC = () => {
 
       const rawPredictions: GamePrediction[] = analysisData?.predictions || [];
 
-           // Filtra apenas jogos que fiquem na janela noturna em Portugal (22:00 - 06:00)
+      // Filtra apenas jogos que fiquem na janela noturna em Portugal (23:00 inclusive - 06:59)
+      const lisbonHour = (iso: string) =>
+        Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Europe/Lisbon' }).format(new Date(iso))) % 24;
       const filteredPredictions = rawPredictions.filter((game) => {
         if (!game || !game.dateTime) return true;
-        const dateObj = new Date(game.dateTime);
-        const hour = dateObj.getHours();
-        return hour >= 22 || hour <= 6;
+        const hour = lisbonHour(game.dateTime);
+        return hour >= 23 || hour <= 6;
       });
 
       // As dicas são calculadas sobre os jogos visíveis
