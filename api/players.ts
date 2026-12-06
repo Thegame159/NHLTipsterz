@@ -263,7 +263,7 @@ async function tryJson(url: string): Promise<any | null> {
 type Roster = { players: RosterPlayer[]; source: string };
 
 async function fetchRoster(abbr: string, season: string, cur: Map<number, SeasonRow> | null): Promise<Roster | null> {
-  const key = `nhl:roster:v2:${abbr}`;
+  const key = `nhl:roster:v3:${abbr}`;
   const cached = await redis.get(key);
   if (cached) {
     try {
@@ -285,13 +285,26 @@ async function fetchRoster(abbr: string, season: string, cur: Map<number, Season
           .map((r) => ({ id: r.id, name: r.name, pos: r.pos === "D" ? "D" : "F" })),
     ],
   ];
+  // Junta TODAS as fontes (plantel, época, club-stats, tabela de líderes): cada uma pode vir incompleta
+  // (ex.: a tabela de líderes falhava jogadores como o McDavid). Fica o conjunto sem repetidos.
+  const merged = new Map<number, RosterPlayer>();
+  const used: string[] = [];
   for (const [source, run] of attempts) {
-    const players = await run();
-    if (players.filter((p) => p.pos !== "G").length >= 8) {
-      const roster = { players, source };
-      await redis.setPx(key, JSON.stringify(roster), 3 * 60 * 60 * 1000);
-      return roster;
+    let players: RosterPlayer[] = [];
+    try {
+      players = await run();
+    } catch {
+      players = [];
     }
+    if (players.length === 0) continue;
+    used.push(source);
+    for (const p of players) if (!merged.has(p.id)) merged.set(p.id, p);
+  }
+  const all = [...merged.values()];
+  if (all.filter((p) => p.pos !== "G").length >= 8) {
+    const roster = { players: all, source: used.join("+") };
+    await redis.setPx(key, JSON.stringify(roster), 3 * 60 * 60 * 1000);
+    return roster;
   }
   return null;
 }
