@@ -125,8 +125,29 @@ const prevSeasonId = (season: string) => {
 
 // ─── Dados da NHL ────────────────────────────────────────────────────────────
 
+const SUMMARY_PAGE = 100; // a NHL passou a devolver no máximo 100 linhas por pedido (limit=-1 já não traz tudo)
+
+function seasonRowsFrom(data: any): SeasonRow[] {
+  const rows: SeasonRow[] = [];
+  for (const r of Array.isArray(data?.data) ? data.data : []) {
+    const id = num(r?.playerId);
+    if (!id) continue;
+    rows.push({
+      id,
+      name: String(r?.skaterFullName ?? ""),
+      pos: String(r?.positionCode ?? ""),
+      gp: num(r?.gamesPlayed),
+      g: num(r?.goals),
+      a: num(r?.assists),
+      pts: num(r?.points),
+      teams: String(r?.teamAbbrevs ?? ""),
+    });
+  }
+  return rows;
+}
+
 async function fetchSeasonRows(season: string): Promise<Map<number, SeasonRow> | null> {
-  const key = `nhl:pl-leaders:v1:${season}`;
+  const key = `nhl:pl-leaders:v2:${season}`;
   const cached = await redis.get(key);
   if (cached) {
     try {
@@ -137,26 +158,25 @@ async function fetchSeasonRows(season: string): Promise<Map<number, SeasonRow> |
   }
   try {
     const q = encodeURIComponent(`seasonId=${season} and gameTypeId=2`);
-    const res = await fetchWithTimeout(`${STATS_REST}/skater/summary?limit=-1&cayenneExp=${q}`, {}, 15000);
-    if (!res.ok) return null;
-    const data = await res.json();
-    const rows: SeasonRow[] = [];
-    for (const r of Array.isArray(data?.data) ? data.data : []) {
-      const id = num(r?.playerId);
-      if (!id) continue;
-      rows.push({
-        id,
-        name: String(r?.skaterFullName ?? ""),
-        pos: String(r?.positionCode ?? ""),
-        gp: num(r?.gamesPlayed),
-        g: num(r?.goals),
-        a: num(r?.assists),
-        pts: num(r?.points),
-        teams: String(r?.teamAbbrevs ?? ""),
-      });
+    const page = async (start: number) => {
+      const res = await fetchWithTimeout(`${STATS_REST}/skater/summary?limit=${SUMMARY_PAGE}&start=${start}&cayenneExp=${q}`, {}, 15000);
+      if (!res.ok) return null;
+      return await res.json();
+    };
+    const first = await page(0);
+    if (!first) return null;
+    const rows = seasonRowsFrom(first);
+    const total = num(first?.total);
+    if (total > rows.length) {
+      const starts: number[] = [];
+      for (let st = SUMMARY_PAGE; st < Math.min(total, 2000); st += SUMMARY_PAGE) starts.push(st);
+      const rest = await Promise.all(starts.map((st) => page(st).catch(() => null)));
+      for (const d of rest) if (d) rows.push(...seasonRowsFrom(d));
     }
-    await redis.setPx(key, JSON.stringify(rows), rows.length >= 500 ? 60 * 60 * 1000 : 10 * 60 * 1000); // incompleta: cache curta
-    return new Map(rows.map((p) => [p.id, p]));
+    const seen = new Set<number>();
+    const uniq = rows.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)));
+    await redis.setPx(key, JSON.stringify(uniq), uniq.length >= 500 ? 60 * 60 * 1000 : 10 * 60 * 1000); // incompleta: cache curta
+    return new Map(uniq.map((p) => [p.id, p]));
   } catch (e) {
     console.error(`[players] estatísticas ${season} falharam:`, e);
     return null;
@@ -184,7 +204,7 @@ function clubRowsFrom(data: any, abbr: string): SeasonRow[] {
 }
 
 async function fetchClubRows(abbr: string, season: string, current: boolean): Promise<SeasonRow[]> {
-  const key = `nhl:club-rows:v1:${abbr}:${season}`;
+  const key = `nhl:club-rows:v2:${abbr}:${season}`;
   const cached = await redis.get(key);
   if (cached) {
     try {
@@ -193,9 +213,11 @@ async function fetchClubRows(abbr: string, season: string, current: boolean): Pr
       /* ignora cache inválida */
     }
   }
-  const data = await tryJson(current ? `${NHL_API}/club-stats/${abbr}/now` : `${NHL_API}/club-stats/${abbr}/${season}/2`);
+  let data = current ? await tryJson(`${NHL_API}/club-stats/${abbr}/now`) : null;
+  // "now" falha às vezes (ou é de outra época): usa a época explícita
+  if (current && (!data || !Array.isArray(data?.skaters) || data.skaters.length === 0 || (data?.season && String(data.season) !== season))) data = null;
+  if (!data) data = await tryJson(`${NHL_API}/club-stats/${abbr}/${season}/2`);
   if (!data) return [];
-  if (current && data?.season && String(data.season) !== season) return []; // fora de época: "now" é de outra época
   const rows = clubRowsFrom(data, abbr);
   if (rows.length) await redis.setPx(key, JSON.stringify(rows), current ? 60 * 60 * 1000 : 24 * 60 * 60 * 1000);
   return rows;
