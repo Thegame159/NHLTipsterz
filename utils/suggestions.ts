@@ -28,7 +28,7 @@ export const STRONG_RULES = {
     over15P1: { label: "Over 1.5 no 1.º período", min: 64 },
     btts1P: { label: "Ambas marcam no 1.º período", min: 46 },
     over15P2: { label: "Over 1.5 no 2.º período", min: 66 },
-    draw: { label: "Empate aos 60 min", min: 24 },
+    draw: { label: "Empate aos 60 min", min: 25 },
     over45: { label: "Over 4.5 golos", min: 76 },
     over55: { label: "Over 5.5 golos", min: 62 },
   },
