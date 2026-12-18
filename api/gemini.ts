@@ -16,7 +16,7 @@ const MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 const TEAM_GAMES = 7; // jogos recentes usados por equipa
 const LOOKBACK_DAYS = 21; // até onde se procuram esses jogos
 const PRESEASON_CUTOFF_DAY = 8; // a partir deste dia da época regular a pré-época deixa de contar
-const CACHE_PREFIX = "nhl:analysis:v15:";
+const CACHE_PREFIX = "nhl:analysis:v16:";
 const CACHE_TTL_MS = 2 * 60 * 60 * 1000; // 2 horas (as lesões influenciam os números)
 const GAME_CACHE_PREFIX = "nhl:game:v2:"; // golos do 1.º período de jogos já terminados (nunca mudam)
 const GAME_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -622,7 +622,8 @@ function buildLeagueCtx(lg: LeagueRates): LeagueCtx {
   const ratio = (target: number, model: number) => (model > 0 ? target / model : 1);
 
   const target = {
-    tie: blend(lg.ties, lg.games, C.regTieRate),
+    // O empate varia pouco de época para época (NHL 2016-17 a 2024-25: 20,5% a 23,5%): uma série recente de empates não pode mover a referência fora desta banda
+    tie: Math.min(0.245, Math.max(0.2, blend(lg.ties, lg.games, C.regTieRate))),
     over15P1: blend(lg.p1Over15, lg.p1Games, base.over15P1),
     btts: blend(lg.p1Btts, lg.p1Games, base.btts),
     over15P2: blend(lg.p2Over15, lg.p2Games, base.over15P2),
