@@ -11,7 +11,7 @@ export const SUGGESTION_RULES = {
   doubleOver15P1: 2, // jogos seguintes aos do triplete (nunca repetidos)
   tripleOver15P2: 3,
   quadrupleOver45: 4,
-  over55: { max: 4, minProb: 55 },
+  over55: { max: 4, minProb: 56 },
   draw: { max: 2, minProb: 24 },
 };
 
@@ -27,10 +27,10 @@ export const STRONG_RULES = {
     win: { label: "Vitória", min: 62 },
     over15P1: { label: "Over 1.5 no 1.º período", min: 64 },
     btts1P: { label: "Ambas marcam no 1.º período", min: 46 },
-    over15P2: { label: "Over 1.5 no 2.º período", min: 70 },
+    over15P2: { label: "Over 1.5 no 2.º período", min: 66 },
     draw: { label: "Empate aos 60 min", min: 26 },
-    over45: { label: "Over 4.5 golos", min: 80 },
-    over55: { label: "Over 5.5 golos", min: 66 },
+    over45: { label: "Over 4.5 golos", min: 76 },
+    over55: { label: "Over 5.5 golos", min: 62 },
   },
 } as const;
 

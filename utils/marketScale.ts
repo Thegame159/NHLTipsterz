@@ -6,9 +6,9 @@
 //  empate (média ~22–23%): ≤21 vermelho · 22–24 laranja · 25 verde · 26+ forte, ★ a partir de 24
 //  1.º período > 1.5 (média ~48%): ≤43 vermelho · 44–50 laranja · 51–52 verde · 53+ forte, ★ a partir de 49
 //  1.º período BTTS (média ~31%): ≤27 vermelho · 28–33 laranja · 34–35 verde · 36+ forte, ★ a partir de 32
-//  2.º período > 1.5 (média ~62%): ≤57 vermelho · 58–65 laranja · 66–67 verde · 68+ forte, ★ a partir de 64
-//  jogo > 4.5 (média ~72%): ≤65 vermelho · 66–72 laranja · 73–74 verde · 75+ forte, ★ a partir de 74
-//  jogo > 5.5 (média ~57%): ≤49 vermelho · 50–57 laranja · 58–61 verde · 62+ forte, ★ a partir de 59
+//  2.º período > 1.5 (média ~62%, afastamento à média reduzido a metade): ≤59 vermelho · 60–63 laranja · 64 verde · 65+ forte, ★ a partir de 63
+//  jogo > 4.5 (média ~72%, afastamento reduzido a metade): ≤68 vermelho · 69–72 laranja · 73 verde · 74+ forte, ★ a partir de 73
+//  jogo > 5.5 (média ~57%, afastamento reduzido a metade): ≤53 vermelho · 54–57 laranja · 58–59 verde · 60+ forte, ★ a partir de 58
 
 //  jogador pontuar (provisório): ≤34 vermelho · 35–49 laranja · 50–59 verde · 60+ forte, ★ a partir de 55
 //  jogador marcar (provisório): ≤19 vermelho · 20–29 laranja · 30–39 verde · 40+ forte, ★ a partir de 35
@@ -20,9 +20,9 @@ export const SCALES: Record<ScaleKey, { t: [number, number, number]; star: numbe
   draw: { t: [21.5, 24.5, 25.5], star: 23.5, lo: 15, hi: 30 },
   p1: { t: [43.5, 50.5, 52.5], star: 48.5, lo: 30, hi: 65 },
   btts: { t: [27.5, 33.5, 35.5], star: 31.5, lo: 15, hi: 50 },
-  p2: { t: [57.5, 65.5, 67.5], star: 63.5, lo: 45, hi: 82 },
-  o45: { t: [65.5, 72.5, 74.5], star: 73.5, lo: 50, hi: 92 },
-  o55: { t: [49.5, 57.5, 61.5], star: 58.5, lo: 30, hi: 80 },
+  p2: { t: [59.75, 63.75, 64.75], star: 62.75, lo: 53.5, hi: 72 },
+  o45: { t: [68.75, 72.25, 73.25], star: 72.75, lo: 61, hi: 82 },
+  o55: { t: [53.25, 57.25, 59.25], star: 57.75, lo: 43.5, hi: 68.5 },
   pPoint: { t: [34.5, 49.5, 59.5], star: 54.5, lo: 15, hi: 85 },
   pGoal: { t: [19.5, 29.5, 39.5], star: 34.5, lo: 5, hi: 60 },
   pAssist: { t: [21.5, 31.5, 41.5], star: 36.5, lo: 5, hi: 65 },

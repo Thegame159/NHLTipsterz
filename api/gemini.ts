@@ -16,7 +16,7 @@ const MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 const TEAM_GAMES = 7; // jogos recentes usados por equipa
 const LOOKBACK_DAYS = 21; // até onde se procuram esses jogos
 const PRESEASON_CUTOFF_DAY = 8; // a partir deste dia da época regular a pré-época deixa de contar
-const CACHE_PREFIX = "nhl:analysis:v14:";
+const CACHE_PREFIX = "nhl:analysis:v15:";
 const CACHE_TTL_MS = 2 * 60 * 60 * 1000; // 2 horas (as lesões influenciam os números)
 const GAME_CACHE_PREFIX = "nhl:game:v2:"; // golos do 1.º período de jogos já terminados (nunca mudam)
 const GAME_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -41,6 +41,8 @@ const MODEL_CFG = {
   leaguePriorGames: 30, // peso dessa referência quando se calculam as médias da janela
   rateBlendGames: 40, // peso da referência ao calibrar as taxas da liga (empate, 1.º período, totais)
   over45Keep: 0.5, // Over 4.5: fração do afastamento à taxa da liga que se mantém (1 = modelo puro, 0 = só média da liga). A Calibração mostrou o modelo otimista (76% previsto vs 69% real)
+  over15P2Keep: 0.5, // Over 1.5 no 2.º período: idem (Calibração: 66% previsto vs 60% real em 163 picks)
+  over55Keep: 0.5, // Over 5.5: idem (os overs de golos previam 68% e acertaram 64%)
   homeEdge: 0.05, // vantagem de casa: +5% golos esperados em casa, -5% fora
   regTieRate: 0.22, // empates ao fim dos 60 min (NHL 2016-17 a 2024-25: entre 20,5% e 23,5%)
   p1Share: 0.31, // fração dos golos que cai no 1.º período
@@ -777,14 +779,22 @@ function gameModel(
     tie: clamp01(tie),
     over15P1: clamp01(m.over15P1 * F.over15P1),
     btts: clamp01(m.btts * F.btts),
-    over15P2: clamp01(m.over15P2 * F.over15P2),
+    over15P2: (() => {
+      const raw = clamp01(m.over15P2 * F.over15P2);
+      const base = ctx.baseline.over15P2 / 100;
+      return clamp01(base + (raw - base) * C.over15P2Keep);
+    })(),
     btts2: clamp01(m.btts2 * F.btts2),
     over45: (() => {
       const raw = clamp01(m.over45 * F.over45);
       const base = ctx.baseline.over45 / 100;
       return clamp01(base + (raw - base) * C.over45Keep);
     })(),
-    over55: clamp01(m.over55 * F.over55),
+    over55: (() => {
+      const raw = clamp01(m.over55 * F.over55);
+      const base = ctx.baseline.over55 / 100;
+      return clamp01(base + (raw - base) * C.over55Keep);
+    })(),
     p1,
     favorite,
     scoreGuess: likelyScore(lh, la, favorite, pHome),
