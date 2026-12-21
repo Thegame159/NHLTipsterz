@@ -16,7 +16,7 @@ const MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 const TEAM_GAMES = 7; // jogos recentes usados por equipa
 const LOOKBACK_DAYS = 21; // até onde se procuram esses jogos
 const PRESEASON_CUTOFF_DAY = 8; // a partir deste dia da época regular a pré-época deixa de contar
-const CACHE_PREFIX = "nhl:analysis:v16:";
+const CACHE_PREFIX = "nhl:analysis:v17:";
 const CACHE_TTL_MS = 2 * 60 * 60 * 1000; // 2 horas (as lesões influenciam os números)
 const GAME_CACHE_PREFIX = "nhl:game:v2:"; // golos do 1.º período de jogos já terminados (nunca mudam)
 const GAME_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -40,7 +40,8 @@ const MODEL_CFG = {
   leagueGoalsPerGame: 6.1, // golos totais por jogo em tempo regulamentar (referência da liga)
   leaguePriorGames: 30, // peso dessa referência quando se calculam as médias da janela
   rateBlendGames: 40, // peso da referência ao calibrar as taxas da liga (empate, 1.º período, totais)
-  over45Keep: 0.5, // Over 4.5: fração do afastamento à taxa da liga que se mantém (1 = modelo puro, 0 = só média da liga). A Calibração mostrou o modelo otimista (76% previsto vs 69% real)
+  leagueHalfLifeDays: 10, // a taxa de Over 4.5/5.5 da liga dá metade do peso a um jogo de há 10 dias face a um de ontem
+  over45Keep: 0.6, // Over 4.5: fração do afastamento à taxa da liga que se mantém (1 = modelo puro, 0 = só média da liga). A Calibração mostrou o modelo otimista (76% previsto vs 69% real); 0,6 porque a média da liga já segue a última semana
   over15P2Keep: 0.5, // Over 1.5 no 2.º período: idem (Calibração: 66% previsto vs 60% real em 163 picks)
   over55Keep: 0.5, // Over 5.5: idem (os overs de golos previam 68% e acertaram 64%)
   homeEdge: 0.05, // vantagem de casa: +5% golos esperados em casa, -5% fora
@@ -522,9 +523,23 @@ function aggregateTeams(perTeam: Map<string, FinishedGame[]>): Map<string, TeamR
   return map;
 }
 
-function leagueRates(games: FinishedGame[]): LeagueRates {
+/** Pesos por antiguidade (só para o Over 4.5 e 5.5 da liga): um jogo de há `leagueHalfLifeDays` dias conta metade de um jogo de ontem. Normalizados para somarem o nº de jogos (a confiança da amostra não muda, só a distribuição). */
+function recencyWeights(games: FinishedGame[], date: string): number[] {
+  const raw = games.map((g) => {
+    const days = Math.max(0, (Date.parse(date) - Date.parse(g.date)) / 86400000);
+    return Math.pow(0.5, days / MODEL_CFG.leagueHalfLifeDays);
+  });
+  const total = raw.reduce((a, b) => a + b, 0);
+  return total > 0 ? raw.map((w) => (w * games.length) / total) : raw;
+}
+
+function leagueRates(games: FinishedGame[], date: string): LeagueRates {
   const p1 = games.filter((g) => g.p1Home != null && g.p1Away != null);
   const p2 = games.filter((g) => g.p2Home != null && g.p2Away != null);
+  const wAll = recencyWeights(games, date);
+  // soma ponderada de f(jogo) (booleano conta 1)
+  const wsum = <T,>(arr: T[], w: number[], f: (g: T) => number | boolean) =>
+    arr.reduce((sum, g, i) => sum + w[i] * Number(f(g)), 0);
   return {
     games: games.length,
     p1Games: p1.length,
@@ -539,8 +554,8 @@ function leagueRates(games: FinishedGame[]): LeagueRates {
     p2RegGoalsSum: p2.reduce((sum, g) => sum + regTotal(g), 0),
     p2Over15: p2.filter((g) => g.p2Home! + g.p2Away! >= 2).length,
     p2Btts: p2.filter((g) => g.p2Home! > 0 && g.p2Away! > 0).length,
-    over45: games.filter((g) => regTotal(g) >= 5).length,
-    over55: games.filter((g) => regTotal(g) >= 6).length,
+    over45: wsum(games, wAll, (g) => regTotal(g) >= 5),
+    over55: wsum(games, wAll, (g) => regTotal(g) >= 6),
   };
 }
 
@@ -1535,7 +1550,7 @@ export async function POST(req: Request) {
     const { perTeam, used, regularSeasonDay } = selectRecentGames(allRecent, date, teams);
     await enrichFirstPeriod(used);
     const form = aggregateTeams(perTeam);
-    const ctx = buildLeagueCtx(leagueRates(used));
+    const ctx = buildLeagueCtx(leagueRates(used, date));
     const preseasonGames = used.filter((g) => g.gameType === 1).length;
     const from = used.length ? used.map((g) => g.date).sort()[0] : addDays(date, -LOOKBACK_DAYS);
     const to = addDays(date, -1);
