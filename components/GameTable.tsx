@@ -217,6 +217,51 @@ const FormColumn: React.FC<{ abbr: string; games: FormGame[] }> = ({ abbr, games
   );
 };
 
+/** Caixa "Empates aos 60 min, por equipa" (Dicas): cada jogo recente, com os que acabaram empatados ao fim dos 60 min (foram a OT/SO) a âmbar. */
+export const DrawFormBox: React.FC<{ game: GamePrediction; homeTeam: string; awayTeam: string }> = ({ game, homeTeam, awayTeam }) => {
+  const cols = [
+    { abbr: homeTeam, games: game.homeForm ?? [] },
+    { abbr: awayTeam, games: game.awayForm ?? [] },
+  ];
+  return (
+    <div className="bg-slate-900/50 border border-slate-800 rounded-xl p-4 space-y-3">
+      <div className="text-indigo-400 font-bold text-[11px] uppercase tracking-wide">Empates aos 60 min, por equipa</div>
+      <div className="flex flex-col md:flex-row gap-6">
+        {cols.map(({ abbr, games }) => {
+          const ties = games.filter((g) => g.ending !== 'REG').length;
+          return (
+            <div key={abbr} className="flex-1 min-w-0 space-y-1.5">
+              <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-widest mb-1">
+                <span className="text-white">{teamLabel(abbr)}</span>
+                <span className="text-slate-400">{games.length ? <>empatou em <span className="text-amber-300">{ties}/{games.length}</span></> : 'sem dados'}</span>
+              </div>
+              {games.map((g, i) => {
+                const tied = g.ending !== 'REG';
+                return (
+                  <div key={`${g.date}-${i}`} className="flex items-center gap-2">
+                    <img src={getLogoUrl(g.home)} alt={g.home} className="w-7 h-7 object-contain shrink-0"
+                      onError={(e) => { if (!retryLightLogo(e.currentTarget)) { e.currentTarget.src = FALLBACK_LOGO; } }} />
+                    <div
+                      title={`${g.date}${tied ? ` · empate aos 60 min (${g.ending})` : ''}`}
+                      className={`relative flex-1 rounded-lg py-1 text-center text-sm ${tied ? 'bg-amber-500/80' : 'bg-slate-700/70'}`}
+                    >
+                      <span className={tied ? 'font-black text-slate-900' : 'text-white/80'}>{g.homeScore} - {g.awayScore}</span>
+                      {tied && <span className="absolute -top-1 -right-1 text-[8px] font-black bg-slate-900 text-amber-300 border border-amber-400/60 rounded px-1 leading-tight">{g.ending}</span>}
+                    </div>
+                    <img src={getLogoUrl(g.away)} alt={g.away} className="w-7 h-7 object-contain shrink-0"
+                      onError={(e) => { if (!retryLightLogo(e.currentTarget)) { e.currentTarget.src = FALLBACK_LOGO; } }} />
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+      <p className="text-[10px] text-slate-500 leading-tight">Âmbar = empatado ao fim dos 60 min (o jogo foi a prolongamento ou penáltis; o resultado mostrado é o final). Cinzento = decidido em 60 min. São os mesmos jogos que o modelo usa.</p>
+    </div>
+  );
+};
+
 const TeamForm: React.FC<{ home: string; away: string; homeForm: FormGame[]; awayForm: FormGame[] }> = ({ home, away, homeForm, awayForm }) => {
   const [open, setOpen] = useState(false);
   const rec = (g: FormGame[]) => `${g.filter((x) => x.res === 'W').length}V ${g.filter((x) => x.res === 'L').length}D`;

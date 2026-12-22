@@ -5,7 +5,7 @@ import { Suggestions, GamePrediction as Prediction } from "../types";
 import { STRONG_RULES, COMBO_RULES, SUGGESTION_RULES } from "../utils/suggestions";
 import { ScaleKey, levelOf, hasStar, winHasStar, SCALE_BADGE, STAR_CLASS } from "../utils/marketScale";
 import { retryLightLogo, logoUrlFor } from "../utils/nhlUtils";
-import { P1TeamsBox, P2TeamsBox } from "./GameTable";
+import { P1TeamsBox, P2TeamsBox, DrawFormBox } from "./GameTable";
 
 // Percentagem com a cor (e ★) da escala do mercado, igual à do ecrã Jogos.
 // Sem `scale` (ex.: vitória) usa as cores gerais.
@@ -589,7 +589,7 @@ const filterTripleWin = (items: string[]) => items;
                     {c.rows.length === 0 && <p className="text-slate-500 italic text-sm py-2">Sem dados para hoje.</p>}
                     {c.rows.map(({ g, p }, i) => {
                       const rowKey = `${c.key}-${g.id}`;
-                      const canOpen = c.key === 'btts'; // a análise do 1.º período só faz sentido no BTTS 1.º período
+                      const canOpen = true; // BTTS abre a análise do 1.º período; o empate abre os últimos jogos (quais acabaram empatados aos 60 min)
                       const isOpen = canOpen && openKey === rowKey;
                       return (
                       <div key={rowKey} className="space-y-2">
@@ -615,7 +615,9 @@ const filterTripleWin = (items: string[]) => items;
                         <PercBadge value={p} scale={c.scale} top={i === 0 && games.length > 1} />
                         {canOpen && <i className={`fas fa-chevron-down text-[10px] text-slate-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} />}
                       </div>
-                      {isOpen && <P1TeamsBox game={g as any} homeTeam={g.homeTeamAbbr} awayTeam={g.awayTeamAbbr} showP1Win />}
+                      {isOpen && (c.key === 'draw'
+                        ? <DrawFormBox game={g as any} homeTeam={g.homeTeamAbbr} awayTeam={g.awayTeamAbbr} />
+                        : <P1TeamsBox game={g as any} homeTeam={g.homeTeamAbbr} awayTeam={g.awayTeamAbbr} showP1Win />)}
                       </div>
                       );
                     })}
